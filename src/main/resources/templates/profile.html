@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Profile - Online Exam</title>
+    <link rel="stylesheet" href="/css/styles.css" />
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 0;
+        }
+        .container {
+            max-width: 700px;
+            margin: 50px auto;
+            background: #fff;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        h2 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 25px;
+        }
+        form label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        form input {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+            font-size: 14px;
+        }
+        form input[readonly] {
+            background-color: #e9ecef;
+            cursor: not-allowed;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            font-size: 16px;
+            color: #fff;
+            background-color: #007bff;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .success-msg {
+            color: green;
+            text-align: center;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+        .back-link {
+            display: block;
+            text-align: center;
+            margin-top: 20px;
+            text-decoration: none;
+            color: #007bff;
+            font-weight: bold;
+        }
+        .back-link:hover {
+            color: #0056b3;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 30px;
+        }
+        table, th, td {
+            border: 1px solid #ccc;
+        }
+        th, td {
+            padding: 10px;
+            text-align: center;
+        }
+        th {
+            background-color: #007bff;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>My Profile</h2>
+
+    <p th:if="${param.success}" class="success-msg">Profile updated successfully!</p>
+
+    <form th:action="@{/profile}" th:object="${user}" method="post">
+        <label>Username:</label>
+        <input type="text" th:field="*{username}" readonly />
+
+        <label>Full Name:</label>
+        <input type="text" th:field="*{fullName}" required />
+
+        <label>Email:</label>
+        <input type="email" th:field="*{email}" required />
+
+        <label>Contact:</label>
+        <input type="text" th:field="*{contact}" />
+
+        <button type="submit">Update Profile</button>
+    </form>
+
+    <!-- Exam Results -->
+   
+    <h3>My Exam Results</h3>
+<div th:if="${results.size() > 0}">
+    <h3>Exam Results</h3>
+    <table>
+        <tr>
+            <th>Date</th>
+            <th>Score (%)</th>
+            <th>Correct Answers</th>
+            <th>Total Questions</th>
+        </tr>
+        <tr th:each="res : ${results}">
+            <td th:text="${#dates.format(res.submittedAt,'dd-MM-yyyy HH:mm')}"></td>
+            <td th:text="${res.score}"></td>
+            <td th:text="${res.correctAnswers}"></td>
+            <td th:text="${res.totalQuestions}"></td>
+        </tr>
+    </table>
+</div>
+<p th:if="${results.size() == 0}">No exams taken yet.</p>
+    <a th:href="@{/dashboard}" class="back-link">Back to Dashboard</a>
+</div>
+</body>
+</html>

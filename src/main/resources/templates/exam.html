@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Exam - Online Exam</title>
+    <link rel="stylesheet" href="/css/styles.css">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f0f2f5;
+            margin: 0;
+            padding: 0;
+        }
+        .container {
+            max-width: 900px;
+            margin: 50px auto;
+            background: #fff;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        h2 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 20px;
+        }
+        #timer-container {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        #timer {
+            font-weight: bold;
+            font-size: 20px;
+            color: #007bff;
+            margin-left: 10px;
+        }
+        #questions .question {
+            margin-bottom: 25px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+        }
+        .question p {
+            font-weight: bold;
+        }
+        label {
+            cursor: pointer;
+        }
+        input[type="radio"] {
+            margin-right: 8px;
+        }
+        #submit-btn {
+            display: block;
+            margin: 20px auto 0;
+            padding: 12px 25px;
+            font-size: 16px;
+            background-color: #28a745;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        #submit-btn:hover {
+            background-color: #218838;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h2>Online Exam</h2>
+
+    <div id="timer-container">
+        Time left: <span id="timer">--:--</span>
+        <button id="submit-btn" onclick="submitExam()">Submit Now</button>
+    </div>
+
+    <div id="questions">
+        <div th:each="q : ${questions}" class="question" th:attr="data-qid=${q.id}">
+            <p><b th:text="${q.text}">Question text</b></p>
+            <div th:each="opt : ${q.options}">
+                <label>
+                    <input type="radio" th:name="'q-' + ${q.id}" th:value="${opt.id}" />
+                    <span th:text="${opt.text}">Option</span>
+                </label><br/>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const EXAM_KEY = "exam_end_time";
+const ANSWERS_KEY = "exam_answers";
+const durationSeconds = /*[[${durationSeconds}]]*/ 1800;
+
+// Restore answers
+function restoreAnswers() {
+    const saved = JSON.parse(localStorage.getItem(ANSWERS_KEY) || "{}");
+    for (const [qid, value] of Object.entries(saved)) {
+        const input = document.querySelector(`.question[data-qid="${qid}"] input[value="${value}"]`);
+        if (input) input.checked = true;
+    }
+}
+
+// Save answers when selected
+document.addEventListener("change", e => {
+    if (e.target.type === "radio") {
+        const qid = e.target.closest(".question").getAttribute("data-qid");
+        const saved = JSON.parse(localStorage.getItem(ANSWERS_KEY) || "{}");
+        saved[qid] = e.target.value;
+        localStorage.setItem(ANSWERS_KEY, JSON.stringify(saved));
+    }
+});
+
+// Start timer
+function startTimer(duration, display, onFinish) {
+    let timer = duration;
+    const interval = setInterval(() => {
+        const minutes = Math.floor(timer / 60);
+        const seconds = timer % 60;
+        display.textContent = `${minutes.toString().padStart(2,'0')}:${seconds.toString().padStart(2,'0')}`;
+        if (--timer < 0) {
+            clearInterval(interval);
+            display.textContent = "00:00";
+            localStorage.removeItem(EXAM_KEY);
+            localStorage.removeItem(ANSWERS_KEY);
+            if (onFinish) onFinish();
+        }
+    }, 1000);
+}
+
+window.addEventListener("load", () => {
+    restoreAnswers();
+    const timerDisplay = document.getElementById("timer");
+    let endTime = localStorage.getItem(EXAM_KEY);
+    const now = Date.now();
+
+    if (!endTime) {
+        endTime = now + durationSeconds * 1000;
+        localStorage.setItem(EXAM_KEY, endTime);
+    }
+
+    const remaining = Math.floor((endTime - now) / 1000);
+    if (remaining <= 0) {
+        submitExam(true);
+    } else {
+        startTimer(remaining, timerDisplay, () => submitExam(true));
+    }
+});
+
+function collectAnswers() {
+    const answers = {};
+    document.querySelectorAll(".question").forEach(qel => {
+        const qid = qel.getAttribute("data-qid");
+        const checked = qel.querySelector("input[type=radio]:checked");
+        if (checked) answers[qid] = checked.value;
+    });
+    return answers;
+}
+
+function submitExam(auto=false) {
+    const answers = collectAnswers();
+    fetch("/exam/submit", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({answers})
+    }).then(r => r.json())
+      .then(resp => {
+          localStorage.removeItem(EXAM_KEY);
+          localStorage.removeItem(ANSWERS_KEY);
+          alert((auto ? "⏰ Time’s up! " : "") +
+                "Exam submitted!\nScore: " + resp.score +
+                " (" + resp.correctAnswers + "/" + resp.totalQuestions + ")");
+          window.location = "/dashboard";
+      }).catch(e => {
+          console.error(e);
+          if (auto) window.location = "/logout";
+          else alert("Submission failed");
+      });
+}
+</script>
+
+</body>
+</html>
